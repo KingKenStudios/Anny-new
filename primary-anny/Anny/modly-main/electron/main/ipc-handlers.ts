@@ -19,6 +19,7 @@ import { getProcessRunner, getPythonProcessRunner, getExtPythonExe, terminatePro
 import { getBuiltinExtensionsDir } from './builtin-sync'
 import { spawn } from 'child_process'
 import { assertSafeExtensionId, buildExtensionBackupPath, resolveExtensionPathWithinRoot } from './extension-path-guard'
+import { parseGitHubRepositoryUrl } from '../../src/shared/utils/github-repo-url'
 
 type WindowGetter = () => BrowserWindow | null
 
@@ -633,11 +634,9 @@ export function setupIpcHandlers(pythonBridge: PythonBridge, getWindow: WindowGe
 
     try {
       // 1. Parse and validate GitHub URL
-      const parsed  = new URL(githubUrl.trim())
-      if (parsed.hostname !== 'github.com') throw new Error('Invalid URL: must be a GitHub repository (github.com)')
-      const parts = parsed.pathname.split('/').filter(Boolean)
-      if (parts.length < 2) throw new Error('Invalid URL: expected format https://github.com/owner/repo')
-      const [owner, repo] = parts
+      const repository = parseGitHubRepositoryUrl(githubUrl)
+      if (!repository) throw new Error('Invalid URL: expected a secure HTTPS GitHub repository URL in the form https://github.com/owner/repo')
+      const { owner, repo } = repository
 
       emit({ step: 'downloading', percent: 0 })
 
