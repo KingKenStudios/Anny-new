@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useExtensionsStore } from '@shared/stores/extensionsStore'
+import { parseGitHubRepositoryUrl } from '@shared/utils/github-repo-url'
 import type { AnyExtension, ModelExtension } from '@shared/types/electron.d'
 import { formatModelName } from './utils'
 import { ExtensionCard } from './components/ExtensionCard'
@@ -97,7 +98,7 @@ export default function ModelsPage(): JSX.Element {
   async function handleGHInstall() {
     const url = ghUrl.trim()
     if (!url) { setGhErr('GitHub URL required'); return }
-    if (!url.includes('github.com')) { setGhErr('Must be a GitHub URL'); return }
+    if (!parseGitHubRepositoryUrl(url)) { setGhErr('Use a secure URL in the form https://github.com/owner/repo'); return }
     setGhErr(null)
     clearInstall()
     const result = await installFromGH(url)
