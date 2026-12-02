@@ -89,3 +89,19 @@ test('local embedding model selection requires an installed embedding model and 
   assert.throws(() => resolveOllamaEmbeddingModel('nomic-embed-text:v2', installed), /not installed/i);
   assert.throws(() => resolveOllamaEmbeddingModel(undefined, ['llama3.2:latest']), /Install a local Ollama embedding model/i);
 });
+
+test('explicitly configured embedding models may use valid names without the word embed', () => {
+  const installed = ['llama3.2:latest', 'bge-m3:latest', 'all-minilm:latest'];
+  assert.equal(isOllamaEmbeddingModel('bge-m3:latest'), false);
+  assert.equal(resolveOllamaEmbeddingModel('bge-m3', installed), 'bge-m3:latest');
+  assert.equal(resolveOllamaEmbeddingModel('all-minilm:latest', installed), 'all-minilm:latest');
+});
+
+test('explicit embedding model aliases must be unambiguous when multiple tags are installed', () => {
+  const installed = ['bge-m3:latest', 'bge-m3:q4_K_M'];
+  assert.equal(resolveOllamaEmbeddingModel('bge-m3:latest', installed), 'bge-m3:latest');
+  assert.throws(
+    () => resolveOllamaEmbeddingModel('bge-m3', installed),
+    /Multiple installed Ollama tags match/
+  );
+});
