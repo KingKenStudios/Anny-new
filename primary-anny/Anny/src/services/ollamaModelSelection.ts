@@ -78,25 +78,45 @@ export function isOllamaEmbeddingModel(modelName: string): boolean {
   return /(embed|embedding)/i.test(String(modelName || ''));
 }
 
+/**
+ * Resolves an explicitly configured embedding model by installed tag, not by
+ * its display name. Some valid embedding models (for example bge-m3 and
+ * all-minilm) do not contain "embed" in their model names.
+ *
+ * Automatic selection remains conservative and uses the name heuristic.
+ * An explicit model is validated by the subsequent /api/embed request and
+ * finite-vector normalization; a chat-only model therefore fails honestly
+ * instead of being substituted or producing synthetic vectors.
+ */
 export function resolveOllamaEmbeddingModel(
   requestedModel: string | undefined,
   discoveredModels: Array<OllamaModelInfo | string>
 ): string {
   const modelNames = Array.isArray(discoveredModels)
-    ? discoveredModels.map(model => typeof model === 'string' ? model : model.name)
+    ? discoveredModels
+        .map(model => typeof model === 'string' ? model : model?.name)
+        .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
     : [];
+
+  const requested = String(requestedModel || '').trim().replace(/^ollama:/i, '');
+  if (requested) {
+    const exact = modelNames.find(name => name === requested);
+    if (exact) return exact;
+
+    if (!requested.includes(':')) {
+      const aliases = modelNames.filter(name => name.split(':')[0] === requested);
+      if (aliases.length === 1) return aliases[0];
+      if (aliases.length > 1) {
+        throw new Error(`OFFLINE_EMBEDDINGS_UNAVAILABLE: Multiple installed Ollama tags match "${requested}". Configure the exact model tag.`);
+      }
+    }
+
+    throw new Error(`OFFLINE_EMBEDDINGS_UNAVAILABLE: Configured Ollama embedding model "${requested}" is not installed locally.`);
+  }
+
   const embeddingModels = modelNames.filter(isOllamaEmbeddingModel);
   if (embeddingModels.length === 0) {
     throw new Error('OFFLINE_EMBEDDINGS_UNAVAILABLE: Install a local Ollama embedding model (for example nomic-embed-text) or set OLLAMA_EMBEDDING_MODEL to an installed embedding model.');
   }
-
-  const requested = String(requestedModel || '').trim().replace(/^ollama:/i, '');
-  if (!requested) return embeddingModels[0];
-  const exact = embeddingModels.find(name => name === requested);
-  if (exact) return exact;
-  if (!requested.includes(':')) {
-    const alias = embeddingModels.find(name => name.split(':')[0] === requested);
-    if (alias) return alias;
-  }
-  throw new Error(`OFFLINE_EMBEDDINGS_UNAVAILABLE: Configured Ollama embedding model "${requested}" is not installed or is not identified as an embedding model.`);
+  return embeddingModels[0];
 }
